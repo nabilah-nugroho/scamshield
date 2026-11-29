@@ -1,8 +1,5 @@
--- =========================================================================
 -- FILE: 02_grants_roles.sql
--- PROJECT: SCAMSHIELD - Sistem Pelaporan dan Verifikasi Penipuan Digital
--- DESKRIPSI: Pengaturan Hak Akses (GRANT & REVOKE) Berbasis Peran
--- =========================================================================
+-- Pengaturan Hak Akses (GRANT & REVOKE) Berbasis Peran
 
 USE scamshield;
 
@@ -39,9 +36,7 @@ FLUSH PRIVILEGES;
 -- Cek hak akses awal Verifier sebelum pencabutan
 SHOW GRANTS FOR 'verifier_dina'@'localhost';
 
--- =========================================================================
 -- 3. PENCABUTAN HAK AKSES (REVOKE) UNTUK PEMBUKTIAN
--- =========================================================================
 -- Skenario: Mencabut izin UPDATE pada tabel 'laporan' dari user Verifier ('verifier_dina')
 REVOKE UPDATE ON scamshield.laporan FROM 'verifier_dina'@'localhost';
 
@@ -50,17 +45,3 @@ FLUSH PRIVILEGES;
 
 -- Cek kembali daftar hak akses Verifier setelah di-REVOKE
 SHOW GRANTS FOR 'verifier_dina'@'localhost';
-
--- =========================================================================
--- 4. QUERY UJI COBA PEMBUKTIAN (JALANKAN SETELAH LOGIN SEBAGAI verifier_dina)
--- =========================================================================
-/*
--- Login di terminal VS Code: mysql -u verifier_dina -p (Password: VerifierScam123!)
-USE scamshield;
-
--- Percobaan 1: SELECT (BERHASIL)
-SELECT id_laporan, judul_laporan, id_status FROM laporan WHERE id_laporan = 2;
-
--- Percobaan 2: UPDATE (AKAN DITOLAK - ERROR 1142)
-UPDATE laporan SET id_status = 3 WHERE id_laporan = 2;
-*/

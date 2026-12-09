@@ -28,7 +28,7 @@ $laporanList = $pdo->query("SELECT * FROM view_laporan_penipuan ORDER BY tanggal
 <!-- Fitur Pencarian / Cek Risiko Identitas -->
 <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-200">
     <h1 class="text-xl font-bold mb-1">Cek Rekam Jejak Identitas Terlapor</h1>
-    <p class="text-sm text-stone-500 mb-4">Periksa nomor rekening, nomor telepon, akun media sosial, atau URL mencurigakan[cite: 21].</p>
+    <p class="text-sm text-stone-500 mb-4">Periksa nomor rekening, nomor telepon, akun media sosial, atau URL mencurigakan.</p>
     
     <form method="GET" class="flex gap-3">
         <input type="text" name="identitas" value="<?= htmlspecialchars($_GET['identitas'] ?? '') ?>"

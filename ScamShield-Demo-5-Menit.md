@@ -1,14 +1,54 @@
-# Skenario Demo ScamShield: Dari Halaman Publik ke Verifikasi
+# Demo ScamShield 5 Menit: Satu Terminal MySQL
 
 **Cerita:** Seorang pembeli sudah melaporkan toko online setelah transfer Rp750.000 tanpa menerima barang. Saya mulai sebagai pengguna publik yang mengecek URL toko tersebut. Lalu saya pindah ke sudut pandang petugas verifikasi untuk memeriksa bukti. Terakhir, saya kembali ke halaman publik untuk melihat hasil pemeriksaannya.
 
-**Yang dibuka:** [Daftar publik](http://localhost/scamshield/index.php), [Panel Verifikasi](http://localhost/scamshield/admin.php), dan [phpMyAdmin](http://localhost/phpmyadmin/). Seluruh demo di browser. Tidak ada simulasi deadlock live.
+**Yang dibuka:** [Daftar publik](http://localhost/scamshield/index.php), [Panel Verifikasi](http://localhost/scamshield/admin.php), dan satu terminal yang sudah masuk prompt `mysql>` / `MariaDB>`. Tidak ada simulasi deadlock live.
 
-## Persiapan sebelum tampil
+## 0. Buka satu terminal MySQL (Windows + XAMPP)
+
+Nyalakan **Apache** dan **MySQL** di XAMPP Control Panel. Apache yang menjalankan web, jadi tidak perlu terminal kedua untuk menjalankan PHP. Buka folder repo yang berisi `database` di VS Code → **Terminal**. Di prompt **PowerShell** `PS …>`, jalankan:
+
+~~~powershell
+& "C:\xampp\mysql\bin\mysql.exe" -u root -p
+~~~
+
+Masukkan password MySQL lokal. Kalau akun root XAMPP memang tidak punya password, tekan Enter saat diminta. Kalau XAMPP dipasang di lokasi lain, sesuaikan path. Kalau tim biasanya pakai XAMPP Shell dan `mysql` sudah tersedia, cukup `mysql -u root -p`.
+
+### Setelah muncul prompt mysql> atau MariaDB>
+
+Kalau database **sudah ada dan berisi tabel**, cukup jalankan:
+
+~~~sql
+USE scamshield;
+SHOW TABLES;
+~~~
+
+Kalau database **belum ada**, dan terminal dibuka dari root repo, jalankan ini sekali:
+
+~~~sql
+CREATE DATABASE scamshield CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE scamshield;
+SOURCE database/scamshield_master.sql;
+SHOW TABLES;
+~~~
+
+Jangan impor ulang dump ke database yang sudah terisi. Web `config/database.php` harus menunjuk ke database asli `scamshield` dan kredensial lokal yang benar.
+
+Cek bahwa prosedur Milestone 4 sudah tersedia:
+
+~~~sql
+SHOW PROCEDURE STATUS WHERE Db = 'scamshield' AND Name = 'sp_verifikasi_atomik';
+~~~
+
+Kalau belum tersedia, buka `database/milestone4/01_sp_verifikasi_atomik.sql` di editor, lalu **copas dari awal sampai `DELIMITER ;` pertama** ke prompt MySQL. Jangan `SOURCE` file 01 utuh: ada contoh `CALL` di bawah definisi prosedur yang mengubah laporan contoh. File 04 tidak perlu dijalankan.
+
+Untuk DCL dan scheduler, gunakan hasil cek di Adegan 4. Bila belum terpasang, siapkan file `02_grants_roles.sql` dan `03_event_scheduler.sql` sesuai panduan setup sebelumnya, hanya di server latihan. Jangan pakai password contoh DCL atau menjalankan ulang pada akun yang masih dipakai.
+
+## 1. Persiapan sebelum tampil
 
 Pakai database lokal `scamshield` dari `database/scamshield_master.sql` di [repo GitHub](https://github.com/nabilah-nugroho/scamshield). Kalau sudah diimpor dan halaman publik terbuka, jangan impor ulang. Pasang prosedur dari `database/milestone4/01_sp_verifikasi_atomik.sql`, hanya sampai `DELIMITER ;` pertama. Siapkan DCL dan Event Scheduler sesuai panduan setup. Jika hendak membuka berkas bukti di web, siapkan file latihan `uploads/demo_bukti.txt`.
 
-Buat **satu laporan baru tanpa bukti** lewat phpMyAdmin → SQL. Jalankan ulang blok ini sebelum presentasi jika laporan terakhir sudah pernah diverifikasi saat latihan.
+Buat **satu laporan baru tanpa bukti** di prompt `mysql>` / `MariaDB>`. Jalankan ulang blok ini sebelum presentasi jika laporan terakhir sudah pernah diverifikasi saat latihan.
 
 ~~~sql
 USE scamshield;
@@ -42,7 +82,7 @@ Catat ID dan URL dummy. Pakai **laporan yang sama** di web dan query berikutnya.
 
 **Transisi:** “Sekarang saya pindah dari halaman publik ke Panel Verifikasi, dari sudut pandang petugas. Saya buka laporan yang sama untuk mengecek kelayakannya.”
 
-**Buka:** `admin.php` → cocokkan **ID & Judul** dengan laporan demo → tunjuk **Kelayakan: Tidak Layak (Belum Ada Bukti)**. Di phpMyAdmin, jalankan percobaan verifikasi supaya terlihat bahwa aturan juga berlaku di database:
+**Buka:** `admin.php` → cocokkan **ID & Judul** dengan laporan demo → tunjuk **Kelayakan: Tidak Layak (Belum Ada Bukti)**. Di terminal MySQL yang sama, jalankan percobaan verifikasi supaya terlihat bahwa aturan juga berlaku di database:
 
 ~~~sql
 USE scamshield;
@@ -64,7 +104,7 @@ FROM view_laporan_penipuan v WHERE v.id_laporan = @id;
 
 ## Adegan 3 • Petugas verifikasi ulang, publik melihat hasil (2:20–3:55)
 
-**Buka:** phpMyAdmin → SQL. Blok berikut mensimulasikan masuknya bukti lewat metadata lampiran, lalu memverifikasi laporan. Ini **bukan** upload file fisik.
+**Buka:** terminal MySQL yang sama. Blok berikut mensimulasikan masuknya bukti lewat metadata lampiran, lalu memverifikasi laporan. Ini **bukan** upload file fisik.
 
 ~~~sql
 USE scamshield;
@@ -105,7 +145,7 @@ Fokuskan kursor ke **Status** pada baris laporan yang sama. Judul, URL, dan keru
 
 **Transisi:** “Tadi kita lihat apa yang bisa dilihat publik dan apa yang diperiksa petugas. Sekarang saya tunjukkan pengaturan admin di level database.”
 
-**Tujuan admin:** publik boleh membaca, izin verifier dibatasi, dan pekerjaan rutin dijadwalkan. Siapkan hasil query ini di tab phpMyAdmin sebelum tampil supaya tinggal ditunjukkan.
+**Tujuan admin:** publik boleh membaca, izin verifier dibatasi, dan pekerjaan rutin dijadwalkan. Jalankan query ini dari terminal MySQL yang sama, atau siapkan hasilnya sebagai cadangan sebelum tampil.
 
 ~~~sql
 USE scamshield;
@@ -121,9 +161,9 @@ WHERE EVENT_SCHEMA = 'scamshield'
 ORDER BY EVENT_NAME;
 ~~~
 
-**Bilang:** “Admin juga mengatur siapa yang boleh baca atau mengubah data lewat GRANT dan REVOKE. Untuk pekerjaan rutin, Event Scheduler menjadwalkan rekap, pencatatan arsip, dan hitung ulang risiko. Ini pengaturan di database, jadi buktinya saya tunjukkan di phpMyAdmin, bukan di dashboard publik.”
+**Bilang:** “Admin juga mengatur siapa yang boleh baca atau mengubah data lewat GRANT dan REVOKE. Untuk pekerjaan rutin, Event Scheduler menjadwalkan rekap, pencatatan arsip, dan hitung ulang risiko. Ini pengaturan di database, jadi buktinya saya tunjukkan di terminal MySQL, bukan di dashboard publik.”
 
 **Penutup:** “Jadi, satu laporan bisa dilacak dari status awal, pengecekan bukti, sampai hasil verifikasi dan catatan perubahannya.”
 
-**Catatan:** Kalau tombol **Proses** belum diuji berhasil, jangan dipakai. Pada revisi repo yang diperiksa, tombol web memanggil nama prosedur yang berbeda. Jalankan verifikasi dari phpMyAdmin dan refresh web. Query ditinjau terhadap repo; tes dulu di XAMPP lokal.
+**Catatan:** Kalau tombol **Proses** belum diuji berhasil, jangan dipakai. Pada revisi repo yang diperiksa, tombol web memanggil nama prosedur yang berbeda. Jalankan verifikasi dari terminal MySQL dan refresh web. Query ditinjau terhadap repo; tes dulu di XAMPP lokal.
 

@@ -1,143 +1,129 @@
-# ScamShield | Skenario Live Demo 5 Menit
+# Skenario Demo ScamShield: Dari Halaman Publik ke Verifikasi
 
-**Skenario:** Pembeli sudah transfer Rp750.000, tetapi pesanan tidak dikirim. Laporan dibuat tanpa bukti. Verifikasi pertama gagal; setelah catatan bukti ditambahkan, verifikasi berhasil dan log tercatat. Ikuti **satu ID laporan** dari awal sampai akhir.
+**Cerita:** Seorang pembeli sudah melaporkan toko online setelah transfer Rp750.000 tanpa menerima barang. Saya mulai sebagai pengguna publik yang mengecek URL toko tersebut. Lalu saya pindah ke sudut pandang petugas verifikasi untuk memeriksa bukti. Terakhir, saya kembali ke halaman publik untuk melihat hasil pemeriksaannya.
 
-## Sebelum maju
+**Yang dibuka:** [Daftar publik](http://localhost/scamshield/index.php), [Panel Verifikasi](http://localhost/scamshield/admin.php), dan [phpMyAdmin](http://localhost/phpmyadmin/). Seluruh demo di browser. Tidak ada simulasi deadlock live.
 
-1. Gunakan **MariaDB lokal dengan data dummy saja**. Pastikan skema dan data contoh dari `database/scamshield_master.sql` sudah siap. Jangan impor ulang skema ke database yang berisi data tim.
-2. Nyalakan MySQL/MariaDB di XAMPP. Jika web belum berjalan dan PHP tersedia di PATH, buka terminal di folder repo dan jalankan `php -S localhost:8000`. Biarkan terminalnya terbuka. Jika sudah memakai Apache XAMPP, gunakan URL proyek yang sudah jalan.
-3. Siapkan tiga tab: **Publik** `http://localhost:8000/index.php` → **Admin** `http://localhost:8000/admin.php` → **phpMyAdmin** `http://localhost/phpmyadmin/` (tab **SQL**). Siapkan juga tangkapan layar `ERROR 1213` atau log deadlock asli dari latihan.
-4. Jalankan dua blok persiapan di bawah. Catat ID yang keluar, lalu cari judul **DEMO UAS - Penipuan Toko Online** di kedua halaman web. Kalau ada beberapa laporan latihan dengan judul sama, tunjuk **ID terbaru** di admin. Jangan buka formulir pelaporan saat demo; laporan sudah dibuat di tahap ini.
+## Persiapan sebelum tampil
 
-### A. Cek prosedur dan trigger
+Pakai database lokal `scamshield` dari `database/scamshield_master.sql` di [repo GitHub](https://github.com/nabilah-nugroho/scamshield). Kalau sudah diimpor dan halaman publik terbuka, jangan impor ulang. Pasang prosedur dari `database/milestone4/01_sp_verifikasi_atomik.sql`, hanya sampai `DELIMITER ;` pertama. Siapkan DCL dan Event Scheduler sesuai panduan setup. Jika hendak membuka berkas bukti di web, siapkan file latihan `uploads/demo_bukti.txt`.
 
-```sql
-USE scamshield;
-SHOW PROCEDURE STATUS WHERE Db = 'scamshield' AND Name = 'sp_verifikasi_atomik';
-SHOW TRIGGERS WHERE `Trigger` = 'trg_before_update_laporan';
-```
+Buat **satu laporan baru tanpa bukti** lewat phpMyAdmin → SQL. Jalankan ulang blok ini sebelum presentasi jika laporan terakhir sudah pernah diverifikasi saat latihan.
 
-Pastikan keduanya ada. Kalau prosedur belum terpasang, jalankan bagian awal `database/milestone4/01_sp_verifikasi_atomik.sql` sampai `DELIMITER ;`, termasuk definisi `log_verifikasi`. Jangan ikut menjalankan contoh `CALL` di bagian bawah file.
-
-### B. Buat satu laporan baru tanpa bukti
-
-```sql
+~~~sql
 USE scamshield;
 INSERT INTO terlapor (jenis_identitas, nilai_identitas)
 VALUES ('URL Website', CONCAT('https://demo-', UUID(), '.invalid'));
 SET @terlapor = LAST_INSERT_ID();
 
 INSERT INTO laporan
-    (id_user, id_kategori, id_terlapor, id_status,
-     judul_laporan, kronologi, nominal_kerugian)
+ (id_user, id_kategori, id_terlapor, id_status,
+  judul_laporan, kronologi, nominal_kerugian)
 VALUES
-    ((SELECT MIN(id_user) FROM users), 3, @terlapor, 1,
-     'DEMO UAS - Penipuan Toko Online',
-     'Simulasi: pembayaran dilakukan, tetapi barang tidak dikirim.', 750000);
+ ((SELECT MIN(id_user) FROM users), 3, @terlapor, 1,
+  'DEMO UAS - Penipuan Toko Online',
+  'Data simulasi: pembeli sudah transfer, tetapi barang tidak dikirim.',
+  750000);
 
-SELECT id_laporan, judul_laporan
-FROM laporan WHERE id_laporan = LAST_INSERT_ID();
-```
+SELECT id_laporan, judul_laporan, identitas_terlapor, status_laporan
+FROM view_laporan_penipuan
+WHERE id_laporan = LAST_INSERT_ID();
+~~~
 
-Kalau sudah menyelesaikan satu putaran latihan, jalankan ulang **hanya blok B** sebelum demo. Blok live di bawah selalu memilih laporan dummy terbaru dan menetapkan ulang variabelnya, jadi tidak bergantung pada sesi phpMyAdmin sebelumnya.
+Catat ID dan URL dummy. Pakai **laporan yang sama** di web dan query berikutnya.
 
-## Saat live
+## Adegan 1 • Pengguna publik cek laporan (`index.php`, 0:00–1:00)
 
-### 0:00–0:45 | Halaman publik: tunjuk masalah dan laporannya
+**Buka:** `index.php` → **Cek Rekam Jejak** → cari URL dummy. Lalu di **Daftar Laporan Penipuan**, tunjuk baris **DEMO UAS - Penipuan Toko Online**, kerugian Rp750.000, dan status **Menunggu Verifikasi**.
 
-**Buka:** `index.php` → scroll ke **Daftar Laporan Penipuan** → cari judul demo. Tunjuk **Kategori**, **Rp750.000**, dan **Menunggu Verifikasi**.
+**Bilang:** “Saya mulai sebagai pengguna publik yang mau mengecek URL sebuah toko. Saya menemukan laporan dari pembeli yang sudah transfer Rp750.000, tapi barangnya tidak datang. Statusnya masih Menunggu Verifikasi, jadi laporan ini belum terverifikasi. Daftar publik membaca `view_laporan_penipuan`. Kalau saya ingin mengirim laporan baru, saya buka formulir `report.php`, bukan halaman pengecekan ini.”
 
-**Bilang:** “Seorang pembeli sudah transfer, tapi pesanan tidak dikirim. Ini laporan simulasinya. Laporan dan bukti disimpan terpisah karena satu laporan bisa punya beberapa bukti.”
+## Adegan 2 • Petugas cek kelayakan (`admin.php`, 1:00–2:20)
 
-### 0:45–1:15 | phpMyAdmin: blok 1, tunjuk sumber data web
+**Transisi:** “Sekarang saya pindah dari halaman publik ke Panel Verifikasi, dari sudut pandang petugas. Saya buka laporan yang sama untuk mengecek kelayakannya.”
 
-**Buka:** tab SQL, tempel blok ini dan klik **Go/Kirim**.
+**Buka:** `admin.php` → cocokkan **ID & Judul** dengan laporan demo → tunjuk **Kelayakan: Tidak Layak (Belum Ada Bukti)**. Di phpMyAdmin, jalankan percobaan verifikasi supaya terlihat bahwa aturan juga berlaku di database:
 
-```sql
+~~~sql
 USE scamshield;
 SET @id = (SELECT MAX(id_laporan) FROM laporan
-           WHERE judul_laporan = 'DEMO UAS - Penipuan Toko Online');
-SELECT v.id_laporan, v.status_laporan, v.tingkat_risiko,
-       (SELECT COUNT(*) FROM bukti_laporan WHERE id_laporan = @id) AS jumlah_bukti,
-       (SELECT COUNT(*) FROM log_verifikasi WHERE id_laporan = @id) AS jumlah_log
-FROM view_laporan_penipuan v
-WHERE v.id_laporan = @id;
-```
+            WHERE judul_laporan = 'DEMO UAS - Penipuan Toko Online');
 
-**Tunjuk:** ID laporan yang sama, status **Menunggu Verifikasi**, bukti **0**, log **0**.
-
-**Bilang:** “Daftar di web membaca data dari view yang menggabungkan laporan dengan kategori, status, dan data terlapor.”
-
-### 1:15–2:15 | Admin → phpMyAdmin: blok 2, coba tanpa bukti
-
-**Buka:** `admin.php` → **Panel Verifikasi Laporan** → baris ID demo. Tunjuk **Status Saat Ini** dan **Kelayakan: Tidak Layak (Belum Ada Bukti)**. Jangan klik **Proses**; jalankan prosedurnya dari tab SQL.
-
-```sql
-USE scamshield;
-SET @id = (SELECT MAX(id_laporan) FROM laporan
-           WHERE judul_laporan = 'DEMO UAS - Penipuan Toko Online');
 SELECT fn_cek_kelayakan_verifikasi(@id) AS kelayakan;
 CALL sp_verifikasi_atomik(@id, 3);
-SELECT v.id_laporan, v.status_laporan, v.tingkat_risiko,
-       (SELECT COUNT(*) FROM bukti_laporan WHERE id_laporan = @id) AS jumlah_bukti,
-       (SELECT COUNT(*) FROM log_verifikasi WHERE id_laporan = @id) AS jumlah_log
-FROM view_laporan_penipuan v
-WHERE v.id_laporan = @id;
-```
 
-**Tunjuk:** `GAGAL` (rollback), status tetap **Menunggu Verifikasi**, bukti **0**, log **0**.
+SELECT v.status_laporan,
+       (SELECT COUNT(*) FROM log_verifikasi g
+        WHERE g.id_laporan = @id) AS jumlah_log
+FROM view_laporan_penipuan v WHERE v.id_laporan = @id;
+~~~
 
-**Bilang:** “Tiga adalah ID status Terverifikasi. Trigger menolak perubahan karena belum ada bukti. Setelah rollback, status tetap sama dan log verifikasi tidak bertambah.”
+**Hasil yang diharapkan:** prosedur mengembalikan **GAGAL**. Status tetap **Menunggu Verifikasi**, log **0**.
 
-### 2:15–3:40 | phpMyAdmin → admin: blok 3, tambah bukti dan verifikasi
+**Bilang:** “Saya belum menerima bukti yang bisa diperiksa. Walaupun saya mencoba mengubah status lewat SQL, trigger menolak perubahan itu. Prosedur menjalankan ROLLBACK, jadi status tetap dan tidak ada log verifikasi baru.”
 
-**Buka:** tab SQL, jalankan blok ini sekali. Ini hanya membuat **catatan lampiran dummy di database**, bukan mengunggah file fisik.
+## Adegan 3 • Petugas verifikasi ulang, publik melihat hasil (2:20–3:55)
 
-```sql
+**Buka:** phpMyAdmin → SQL. Blok berikut mensimulasikan masuknya bukti lewat metadata lampiran, lalu memverifikasi laporan. Ini **bukan** upload file fisik.
+
+~~~sql
 USE scamshield;
 SET @id = (SELECT MAX(id_laporan) FROM laporan
-           WHERE judul_laporan = 'DEMO UAS - Penipuan Toko Online');
+            WHERE judul_laporan = 'DEMO UAS - Penipuan Toko Online');
+
 INSERT INTO bukti_laporan (id_laporan, nama_file, lokasi_file)
 VALUES (@id, 'demo_bukti.txt', 'uploads/demo_bukti.txt');
 
-SELECT fn_cek_kelayakan_verifikasi(@id) AS kelayakan;
+SELECT fn_cek_kelayakan_verifikasi(@id) AS sebelum_verifikasi;
 CALL sp_verifikasi_atomik(@id, 3);
-SELECT v.id_laporan, v.status_laporan, v.tingkat_risiko,
-       (SELECT COUNT(*) FROM bukti_laporan WHERE id_laporan = @id) AS jumlah_bukti,
-       (SELECT COUNT(*) FROM log_verifikasi WHERE id_laporan = @id) AS jumlah_log
-FROM view_laporan_penipuan v
-WHERE v.id_laporan = @id;
+
+SELECT judul_laporan, status_laporan, tingkat_risiko
+FROM view_laporan_penipuan WHERE id_laporan = @id;
 
 SELECT id_laporan, status_lama, status_baru, waktu
-FROM log_verifikasi
-WHERE id_laporan = @id ORDER BY id_log DESC;
-```
+FROM log_verifikasi WHERE id_laporan = @id ORDER BY id_log DESC;
+~~~
 
-**Tunjuk di SQL:** **Siap Diverifikasi** pada hasil cek *sebelum* CALL, lalu **BERHASIL** (commit), log **1**, serta perubahan status **1 → 3**.  
-**Tunjuk di web:** refresh `admin.php`, tunjuk **Status Saat Ini: Terverifikasi** pada ID tadi. Kolom Kelayakan dapat berubah menjadi **Sudah Selesai Diproses**.
+**Tunjukkan:** satu log perubahan status **1 → 3** dari hasil SQL. Refresh `admin.php` untuk melihat **Status Saat Ini** dan **Kelayakan** yang baru. Lalu kembali ke `index.php`, refresh, dan tunjuk kolom **Status** pada baris yang sama.
 
-**Bilang:** “Sekarang bukti sudah tercatat. Prosedur mengunci laporan, memperbarui status dan risiko, lalu menulis log dalam satu transaksi. Setelah refresh, status baru juga muncul di web.”
+**Bilang:** “Sekarang bukti sudah tercatat. Saya memverifikasi ulang sebagai petugas. Prosedur mengunci baris laporan dengan `FOR UPDATE` dan menyimpan status, risiko, serta log dalam satu transaksi. Sekarang saya kembali ke halaman publik. Untuk laporan yang sama, statusnya sudah berubah menjadi Terverifikasi.”
 
-> Tunjukkan log dari hasil SQL. Tabel Audit Trail di admin membaca `riwayat_status`, sedangkan prosedur demo menulis ke `log_verifikasi`. Di versi repo yang diperiksa, tombol **Proses** juga masih memanggil nama prosedur yang berbeda.
+### Yang berubah setelah refresh
 
-### 3:40–4:40 | Tunjukkan bukti deadlock dari latihan
+| Halaman dan kolom | Sebelum verifikasi berhasil | Sesudah verifikasi berhasil |
+|---|---|---|
+| Dashboard publik → **Daftar Laporan Penipuan** → **Status** | Menunggu Verifikasi | **Terverifikasi** |
+| Panel admin → **Status Saat Ini** | Menunggu Verifikasi | **Terverifikasi** |
+| Panel admin → **Kelayakan (Function)** | Tidak Layak (Belum Ada Bukti) | **Sudah Selesai Diproses** |
+| Tab SQL → **log_verifikasi** | 0 log | **1 log**, status 1 → 3 |
 
-**Buka:** tangkapan layar atau jalankan query baca ini di phpMyAdmin jika akun punya izin **PROCESS**.
+Fokuskan kursor ke **Status** pada baris laporan yang sama. Judul, URL, dan kerugian **Rp750.000** tetap. Untuk satu laporan dummy Rp750.000, **Risiko tetap Sedang**: fungsi risiko menghitung kedua status tersebut dan hanya mengecualikan laporan Ditolak. Kalau ingin menunjukkan **Siap Diverifikasi**, refresh panel setelah menambahkan bukti tetapi **sebelum** menjalankan `CALL`; blok di atas menjalankan dua aksi itu sekaligus.
 
-```sql
-SHOW ENGINE INNODB STATUS;
-```
+**Kalimat tunjuk layar:** “Ini masih baris laporan yang sama. Sebelum ada bukti, statusnya Menunggu Verifikasi. Setelah bukti masuk dan transaksi berhasil, statusnya Terverifikasi. Kerugiannya tidak berubah; yang berubah adalah hasil pemeriksaannya.”
 
-**Tunjuk:** bagian `LATEST DETECTED DEADLOCK`, jika itu log dari latihan kalian. Query ini tidak membuat deadlock baru. Kalau log tidak ada atau sudah tertimpa, pakai screenshot latihan yang menunjukkan `ERROR 1213`.
+## Adegan 4 • Pengelolaan hak akses dan jadwal di database (3:55–5:00)
 
-**Bilang:** “Sesi A sudah mengunci baris 1, sesi B mengunci baris 2. Begitu keduanya meminta baris yang dipegang sesi lain, terbentuk deadlock. Kalau keduanya mulai dari baris 1 lalu lanjut ke baris 2, salah satunya masih bisa menunggu, tapi tidak terbentuk lingkaran pada skenario ini.”
+**Transisi:** “Tadi kita lihat apa yang bisa dilihat publik dan apa yang diperiksa petugas. Sekarang saya tunjukkan pengaturan admin di level database.”
 
-### 4:40–5:00 | Tutup
+**Tujuan admin:** publik boleh membaca, izin verifier dibatasi, dan pekerjaan rutin dijadwalkan. Siapkan hasil query ini di tab phpMyAdmin sebelum tampil supaya tinggal ditunjukkan.
 
-“Dari satu laporan tadi, kita lihat bagaimana database menolak verifikasi tanpa bukti dan menyimpan jejak audit begitu verifikasi berhasil.”
+~~~sql
+USE scamshield;
 
-**Kalau waktu mepet:** pertahankan blok **2 → 3** dan satu kali refresh admin. Indexing, DCL, dan event scheduler simpan untuk tanya jawab.
+SELECT GRANTEE, TABLE_NAME, PRIVILEGE_TYPE
+FROM information_schema.TABLE_PRIVILEGES
+WHERE TABLE_SCHEMA = 'scamshield'
+ORDER BY GRANTEE, TABLE_NAME, PRIVILEGE_TYPE;
 
----
+SELECT EVENT_NAME, STATUS, LAST_EXECUTED
+FROM information_schema.EVENTS
+WHERE EVENT_SCHEMA = 'scamshield'
+ORDER BY EVENT_NAME;
+~~~
 
-**Status pengecekan:** Nama tabel, kolom, trigger, dan prosedur dicocokkan dengan [kode ScamShield di commit 1f41359](https://github.com/nabilah-nugroho/scamshield/tree/1f41359992ef515ac87a107f2a0c6c63686c4700). Hasil di atas adalah ekspektasi; lakukan satu putaran latihan di MariaDB lokal sebelum tampil.
+**Bilang:** “Admin juga mengatur siapa yang boleh baca atau mengubah data lewat GRANT dan REVOKE. Untuk pekerjaan rutin, Event Scheduler menjadwalkan rekap, pencatatan arsip, dan hitung ulang risiko. Ini pengaturan di database, jadi buktinya saya tunjukkan di phpMyAdmin, bukan di dashboard publik.”
+
+**Penutup:** “Jadi, satu laporan bisa dilacak dari status awal, pengecekan bukti, sampai hasil verifikasi dan catatan perubahannya.”
+
+**Catatan:** Kalau tombol **Proses** belum diuji berhasil, jangan dipakai. Pada revisi repo yang diperiksa, tombol web memanggil nama prosedur yang berbeda. Jalankan verifikasi dari phpMyAdmin dan refresh web. Query ditinjau terhadap repo; tes dulu di XAMPP lokal.
+
